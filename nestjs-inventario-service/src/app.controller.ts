@@ -5,7 +5,10 @@ import {
   MessagePattern,
   Payload,
 } from '@nestjs/microservices';
+import { trace } from '@opentelemetry/api';
 import { cargar, guardar } from './almacen.js';
+
+const tracer = trace.getTracer('nestjs-inventario-service');
 
 type DatosPedido = {
   correlationId: string;
@@ -87,6 +90,8 @@ export class AppController {
   @EventPattern('pedido_creado')
   reservarStock(@Payload() data: DatosPedido) {
     const inicio = Date.now();
+    // Span manual (semana 10): el span de la cola termina antes de este código.
+    const span = tracer.startSpan('reservar inventario');
     const r = this.reservar(data);
 
     if (r.ok) {
@@ -122,6 +127,7 @@ export class AppController {
         error: r.error,
       });
     }
+    span.end();
   }
 
   @EventPattern('pago_fallido')

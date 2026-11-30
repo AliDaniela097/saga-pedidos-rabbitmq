@@ -1,3 +1,4 @@
+import './tracing.js'; // PRIMERA línea (OpenTelemetry, semana 10)
 import { NestFactory } from '@nestjs/core';
 import { Transport } from '@nestjs/microservices';
 import { AppModule } from './app.module.js';

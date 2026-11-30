@@ -5,7 +5,9 @@ import {
   MessagePattern,
   Payload,
 } from '@nestjs/microservices';
+import { SpanStatusCode, trace } from '@opentelemetry/api';
 
+const tracer = trace.getTracer('nestjs-pago-service');
 const ERROR_PAGO = 'timeout de la pasarela de pago (simulado)';
 
 @Controller()
@@ -47,7 +49,11 @@ export class AppController {
     data: { correlationId: string; productoId: number; cantidad: number },
   ) {
     const inicio = Date.now();
+    // Span manual (semana 10): marca el fallo del pago como error en Jaeger.
+    // (El span de la cola ya terminó cuando corre este código, por eso se crea uno propio.)
+    const span = tracer.startSpan('procesar pago');
     const pagoExitoso = Math.random() > 0.4; // ~60% de éxito
+    span.setAttribute('pago.estado', pagoExitoso ? 'exitoso' : 'fallido');
 
     if (pagoExitoso) {
       console.log(
@@ -78,7 +84,9 @@ export class AppController {
       );
       this.traza('PagoFallido', data.correlationId, 'error', ERROR_PAGO);
       this.inventarioClient.emit('pago_fallido', data);
+      span.setStatus({ code: SpanStatusCode.ERROR, message: ERROR_PAGO });
     }
+    span.end();
   }
 
   // ---------- Saga ORQUESTADA (request-response) ----------
